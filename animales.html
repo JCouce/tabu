@@ -75,10 +75,10 @@ const ANIMALS = /*DATOS*/[{"f": "vaca", "n": "Vaca", "s": "¡Muuu!", "a": "Kim H
 {"f": "loro", "n": "Loro", "s": "¡Ruaaa!", "a": "Charles J. Sharp", "l": "CC BY-SA 4.0", "u": "https://creativecommons.org/licenses/by-sa/4.0", "p": "https://commons.wikimedia.org/wiki/File:Scarlet_macaw_%28Ara_macao_cyanopterus%29_Copan.jpg"},
 {"f": "raton", "n": "Ratón", "s": "¡Iiic, iiic!", "a": "Autor desconocido / Ilmari Karonen (edición)", "l": "Public domain", "u": "https://creativecommons.org/publicdomain/mark/1.0/", "p": "https://commons.wikimedia.org/wiki/File:Mouse_white_background.jpg"},
 {"f": "oso", "n": "Oso", "s": "¡Grrooo!", "a": "Yathin S Krishnappa", "l": "CC BY-SA 3.0", "u": "https://creativecommons.org/licenses/by-sa/3.0", "p": "https://commons.wikimedia.org/wiki/File:2010-kodiak-bear-1.jpg"}]/*FIN*/;
-const TURN = 30, ROUNDS = 6; // un animal por turno, alternando equipos
+const TOTAL = 90; // segundos de cada equipo: solo bajan en su turno
 const COLORS = ["#86d6a4", "#ffcf33", "#9cc9ff", "#ffb3a7", "#d9bdf5", "#ffb866"];
 const $app = document.getElementById("app");
-let teams = 2, scores = [], turn = 0, deck = [], cur = null, endsAt = 0, timer = null, last = -1;
+let teams = 2, scores = [], left = [], turn = 0, played = 0, deck = [], cur = null, endsAt = 0, timer = null, last = -1;
 let lock = null;
 
 function h(tag, props, ...kids) {
@@ -111,34 +111,36 @@ function home() {
     h("div", { className: "panel" },
       h("h2", {}, "¿Cuántos equipos sois?"),
       h("div", { className: "nums" }, [1, 2, 3, 4, 5, 6].map(n => h("button", { type: "button", "aria-pressed": String(n === teams), "aria-label": n === 1 ? "1 equipo" : n + " equipos", onclick: () => { teams = n; home(); } }, n))),
-      h("p", {}, `Un animal cada equipo, por turnos. ${ROUNDS} animales por equipo y ${TURN} segundos para cada uno.`),
-      btn("Empezar", "ok big", () => { scores = Array(teams).fill(0); turn = 0; ready(); })),
+      h("p", {}, `Un animal cada equipo, por turnos. Cada equipo tiene ${TOTAL} segundos en total, que solo bajan cuando le toca. Gana quien más acierte.`),
+      btn("Empezar", "ok big", () => { reset(); ready(); })),
     h("a", { href: "./", className: "back" }, "← Todos los juegos"),
     h("details", {}, h("summary", {}, "Autores de las fotos"), ANIMALS.map(a => h("p", {}, a.n + ": ", h("a", { href: a.p, target: "_blank", rel: "noopener noreferrer" }, a.a || "Wikimedia Commons"), " · ", a.u ? h("a", { href: a.u, target: "_blank", rel: "noopener noreferrer" }, a.l) : a.l)), h("p", {}, "Fotos reducidas y recortadas en pantalla."))
   );
 }
+const reset = () => { scores = Array(teams).fill(0); left = Array(teams).fill(TOTAL * 1000); turn = 0; played = 0; };
+const secs = i => Math.ceil(left[i] / 1000);
 const board = sorted => {
   const l = scores.map((s, i) => [s, i]); if (sorted) l.sort((a, b) => b[0] - a[0]);
-  return h("div", { className: "panel" }, h("h2", {}, sorted ? "Marcador final" : "Marcador"), h("ol", {}, l.map(([s, i]) => h("li", {}, teamName(i), h("b", {}, s)))));
+  return h("div", { className: "panel" }, h("h2", {}, sorted ? "Marcador final" : "Marcador"), h("ol", {}, l.map(([s, i]) => h("li", {}, h("span", {}, teamName(i), !sorted && h("small", { style: "display:block;font-weight:500" }, left[i] ? `Le quedan ${secs(i)} s` : "Sin tiempo")), h("b", {}, s)))));
 };
 function ready(done) {
-  const i = turn % teams; paint(i);
+  const i = turn; paint(i);
   show(
-    done && h("div", { className: "panel" }, h("h2", {}, done.ok ? "¡Bien! +1" : done.late ? "¡Tiempo!" : "Pasamos"), h("p", {}, `${teamName(done.i)}: era ${cur.n.toLowerCase()}.`)),
-    h("div", { className: "mid" }, h("p", {}, teams > 1 ? "Ahora le toca a" : "Siguiente animal"), h("h1", {}, teamName(i)), h("p", {}, `Animal ${Math.floor(turn / teams) + 1} de ${ROUNDS}. Dale el móvil a quien vaya a imitar.`), btn("¡Ya!", "ok big", start)),
-    turn > 0 && board(false),
+    done && h("div", { className: "panel" }, h("h2", {}, done.ok ? "¡Bien! +1" : done.late ? "¡Se acabó su tiempo!" : "Pasamos"), h("p", {}, `${teamName(done.i)}: era ${cur.n.toLowerCase()}.`)),
+    h("div", { className: "mid" }, h("p", {}, teams > 1 ? (done && done.i === i ? "Sigue" : "Ahora le toca a") : "Siguiente animal"), h("h1", {}, teamName(i)), h("p", {}, `Os quedan ${secs(i)} segundos. Dale el móvil a quien vaya a imitar.`), btn("¡Ya!", "ok big", start)),
+    played > 0 && board(false),
     btn("Salir", "alt", home)
   );
 }
 function start() {
-  next(); endsAt = Date.now() + TURN * 1000; play();
+  next(); endsAt = Date.now() + left[turn]; play();
   timer = setInterval(clock, 150);
   try { navigator.wakeLock.request("screen").then(l => { lock = l; }, () => {}); } catch {}
 }
 function play() {
   const pic = h("img", { src: src(cur), alt: cur.n });
   show(
-    h("div", { className: "top" }, h("span", {}, teamName(turn % teams), h("br"), hits(scores[turn % teams])), h("span", { id: "time", role: "timer" })),
+    h("div", { className: "top" }, h("span", {}, teamName(turn), h("br"), hits(scores[turn])), h("span", { id: "time", role: "timer" })),
     h("div", { className: "photo" }, pic, h("p", {}, cur.n)),
     btn("Dame una pista del sonido", "alt", e => { e.target.disabled = true; $app.querySelector(".photo p").append(h("small", {}, cur.s)); }),
     h("div", { className: "row" }, btn("Pasar", "big", () => finish(false)), btn("¡Adivinado!", "big ok", () => finish(true)))
@@ -154,9 +156,10 @@ function clock() {
 function finish(ok, late) { // acaba el animal y pasa al otro equipo
   clearInterval(timer); if (lock) { lock.release().catch(() => {}); lock = null; }
   if (late && navigator.vibrate) navigator.vibrate(400);
-  const i = turn % teams; if (ok) scores[i]++;
-  turn++;
-  turn >= teams * ROUNDS ? over() : ready({ i, ok, late });
+  const i = turn; if (ok) scores[i]++;
+  played++; left[i] = Math.max(0, endsAt - Date.now()); if (left[i] < 1000) left[i] = 0;
+  for (let n = 1; n <= teams; n++) { const t = (i + n) % teams; if (left[t]) { turn = t; return ready({ i, ok, late }); } }
+  over();
 }
 function over() {
   const best = Math.max(...scores), w = scores.map((s, i) => s === best ? i : -1).filter(i => i >= 0);
@@ -164,7 +167,7 @@ function over() {
   show(
     h("div", { className: "mid" }, h("h1", {}, teams === 1 ? hits(best) : w.length > 1 ? "¡Empate!" : `¡Gana ${teamName(w[0])}!`)),
     teams > 1 && board(true),
-    btn("Otra partida", "ok big", () => { scores = Array(teams).fill(0); turn = 0; ready(); }),
+    btn("Otra partida", "ok big", () => { reset(); ready(); }),
     btn("Cambiar equipos", "alt", home),
     h("a", { href: "./", className: "back" }, "← Todos los juegos")
   );

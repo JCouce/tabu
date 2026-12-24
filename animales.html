@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#86d6a4">
+<title>¿Cómo hace?</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐮</text></svg>">
+<style>
+:root{--bg:#86d6a4;--ink:#1c1b29;--card:#fffdf6;--red:#c2222d;--green:#0a6b43;--soft:#5b5866}
+*{box-sizing:border-box;margin:0}
+html{background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body{min-height:100vh;min-height:100dvh;max-width:480px;margin:auto;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+main{flex:1;display:flex;flex-direction:column;gap:14px}
+h1{font-size:3.2rem;line-height:1;font-weight:900;letter-spacing:-.04em}
+h2{font-size:1.7rem;line-height:1.15;font-weight:850}
+.panel{background:var(--card);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+button{font:inherit;font-weight:800;border:0;border-radius:14px;padding:14px 16px;background:var(--ink);color:#fff;cursor:pointer;touch-action:manipulation;min-height:52px}
+button:disabled{opacity:.45}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #2463eb;outline-offset:2px}
+.alt{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.ok{background:var(--green)}
+.big{font-size:1.4rem;min-height:78px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.nums{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.nums button{padding:0;font-size:1.3rem}
+.nums [aria-pressed=false]{background:#fff;color:var(--ink);border:2px solid var(--ink)}
+.top{display:flex;justify-content:space-between;align-items:center;font-weight:750}
+#time{font-size:3.2rem;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+#time.low{color:var(--red)}
+.photo{flex:1;min-height:260px;position:relative;border-radius:22px;overflow:hidden;background:var(--ink)}
+.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.photo p{position:absolute;left:0;right:0;bottom:0;background:var(--ink);color:#fff;text-align:center;font-size:1.7rem;line-height:1.15;font-weight:900;padding:12px}
+.photo small{display:block;font-size:1.15rem;font-weight:700;color:#ffcf33}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center}
+ol{list-style:none;padding:0}
+ol li{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid #1c1b2922;font-weight:650}
+ol li:first-child{border:0}ol b{font-size:1.5rem}
+a{color:var(--ink);font-weight:800}
+.back{padding:10px 0}
+details{font-size:.85rem}summary{cursor:pointer;font-weight:700;padding:8px 0}details p{padding:3px 0;overflow-wrap:anywhere}details a{font-weight:600}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+"use strict";
+const ANIMALS = /*DATOS*/[{"f": "vaca", "n": "Vaca", "s": "¡Muuu!", "a": "Kim Hansen", "l": "CC BY-SA 3.0", "u": "https://creativecommons.org/licenses/by-sa/3.0", "p": "https://commons.wikimedia.org/wiki/File:Cow_%28Fleckvieh_breed%29_Oeschinensee_Slaunger_2009-07-07.jpg"},
+{"f": "perro", "n": "Perro", "s": "¡Guau, guau!", "a": "IDS.photos from Tiverton, UK", "l": "CC BY-SA 2.0", "u": "https://creativecommons.org/licenses/by-sa/2.0", "p": "https://commons.wikimedia.org/wiki/File:Labrador_on_Quantock_%282175262184%29.jpg"},
+{"f": "gato", "n": "Gato", "s": "¡Miau!", "a": "Alvesgaspar", "l": "CC BY-SA 3.0", "u": "https://creativecommons.org/licenses/by-sa/3.0", "p": "https://commons.wikimedia.org/wiki/File:Cat_November_2010-1a.jpg"},
+{"f": "oveja", "n": "Oveja", "s": "¡Beee!", "a": "663highland", "l": "CC BY-SA 4.0", "u": "https://creativecommons.org/licenses/by-sa/4.0", "p": "https://commons.wikimedia.org/wiki/File:251017_Rokkosan_Pasture_Kobe_Japan07s3.jpg"},
+{"f": "cabra", "n": "Cabra", "s": "¡Meee!", "a": "Kuebi = Armin Kübelbeck", "l": "CC BY-SA 3.0", "u": "https://creativecommons.org/licenses/by-sa/3.0", "p": "https://commons.wikimedia.org/wiki/File:Hausziege_04.jpg"},
+{"f": "cerdo", "n": "Cerdo", "s": "¡Oinc, oinc!", "a": "kallerna", "l": "CC BY-SA 4.0", "u": "https://creativecommons.org/licenses/by-sa/4.0", "p": "https://commons.wikimedia.org/wiki/File:Pig_farm_Vampula_1.jpg"},
+{"f": "caballo", "n": "Caballo", "s": "¡Hiiii!", "a": "François Marchal / Dana boomer", "l": "CC BY-SA 2.5", "u": "https://creativecommons.org/licenses/by-sa/2.5", "p": "https://commons.wikimedia.org/wiki/File:Nokota_Horses_cropped.jpg"},
+{"f": "burro", "n": "Burro", "s": "¡Hiaaa, hiaaa!", "a": "Adrian Pingstone", "l": "Public domain", "u": "false", "p": "https://commons.wikimedia.org/wiki/File:Donkey_in_Clovelly%2C_North_Devon%2C_England.jpg"},
+{"f": "gallo", "n": "Gallo", "s": "¡Quiquiriquí!", "a": "Subramanya C K", "l": "CC BY-SA 3.0", "u": "https://creativecommons.org/licenses/by-sa/3.0", "p": "https://commons.wikimedia.org/wiki/File:Red_jungle_fowl.png"},
+{"f": "pato", "n": "Pato", "s": "¡Cuac, cuac!", "a": "Richard Bartz", "l": "CC BY-SA 2.5", "u": "https://creativecommons.org/licenses/by-sa/2.5", "p": "https://commons.wikimedia.org/wiki/File:Anas_platyrhynchos_male_female_quadrat.jpg"},
+{"f": "pavo", "n": "Pavo", "s": "¡Gluglú, gluglú!", "a": "Paul Danese", "l": "CC BY-SA 4.0", "u": "https://creativecommons.org/licenses/by-sa/4.0", "p": "https://commons.wikimedia.org/wiki/File:20260428_tom_wild_turkey_matthaei_botanical_gardens_PD08952.jpg"},
+{"f": "leon", "n": "León", "s": "¡Grrroaar!", "a": "Giles Laurent", "l": "CC BY-SA 4.0", "u": "https://creativecommons.org/licenses/by-sa/4.0", "p": "https://commons.wikimedia.org/wiki/File:020_The_lion_king_Snyggve_in_the_Serengeti_National_Park_Photo_by_Giles_Laurent.jpg"},
+{"f": "tigre", "n": "Tigre", "s": "¡Grrrr!", "a": "Charles J. Sharp", "l": "CC BY-SA 4.0", "u": "https://creativecommons.org/licenses/by-sa/4.0", "p": "https://commons.wikimedia.org/wiki/File:Bengal_tiger_%28Panthera_tigris_tigris%29_female_3_crop.jpg"},
+{"f": "lobo", "n": "Lobo", "s": "¡Auuuu!", "a": "Mas3cf", "l": "CC BY-SA 4.0", "u": "https://creativecommons.org/licenses/by-sa/4.0", "p": "https://commons.wikimedia.org/wiki/File:Eurasian_wolf_2.jpg"},
+{"f": "elefante", "n": "Elefante", "s": "¡Pruuuu!, con la trompa", "a": "Giles Laurent", "l": "CC BY-SA 4.0", "u": "https://creativecommons.org/licenses/by-sa/4.0", "p": "https://commons.wikimedia.org/wiki/File:178_Male_African_bush_elephant_in_Etosha_National_Park_Photo_by_Giles_Laurent.jpg"},
+{"f": "chimpance", "n": "Chimpancé", "s": "¡U, u, a, a!", "a": "Giles Laurent", "l": "CC BY-SA 4.0", "u": "https://creativecommons.org/licenses/by-sa/4.0", "p": "https://commons.wikimedia.org/wiki/File:015_Chimpanzee_at_Kibale_forest_National_Park_Photo_by_Giles_Laurent.jpg"},
+{"f": "rana", "n": "Rana", "s": "¡Croac, croac!", "a": "Stijn99", "l": "CC BY-SA 4.0", "u": "https://creativecommons.org/licenses/by-sa/4.0", "p": "https://commons.wikimedia.org/wiki/File:European_tree_frog_%28Hyla_arborea%29_on_hemp-agrimony_%28Eupatorium_cannabinum%29.jpg"},
+{"f": "buho", "n": "Búho", "s": "¡Uuu, uuu!", "a": "Martin Mecnarowski", "l": "CC BY-SA 3.0", "u": "https://creativecommons.org/licenses/by-sa/3.0/", "p": "https://commons.wikimedia.org/wiki/File:Bubo_bubo_3_%28Martin_Mecnarowski%29.jpg"},
+{"f": "serpiente", "n": "Serpiente", "s": "¡Ssssss!", "a": "Turner Brockman", "l": "CC BY-SA 4.0", "u": "https://creativecommons.org/licenses/by-sa/4.0", "p": "https://commons.wikimedia.org/wiki/File:Crotalus_atrox_-_Turner_Brockman_-_703977785.jpeg"},
+{"f": "abeja", "n": "Abeja", "s": "¡Bzzzz!", "a": "Andreas Trepte", "l": "CC BY-SA 2.5", "u": "https://creativecommons.org/licenses/by-sa/2.5", "p": "https://commons.wikimedia.org/wiki/File:Apis_mellifera_Western_honey_bee.jpg"},
+{"f": "cuervo", "n": "Cuervo", "s": "¡Cra, cra!", "a": "Frank Schulenburg", "l": "CC BY-SA 4.0", "u": "https://creativecommons.org/licenses/by-sa/4.0", "p": "https://commons.wikimedia.org/wiki/File:Corvus_corax_clarionensis%2C_Point_Reyes_National_Seashore.jpg"},
+{"f": "paloma", "n": "Paloma", "s": "¡Currucucú!", "a": "william_stephens", "l": "CC BY 4.0", "u": "https://creativecommons.org/licenses/by/4.0", "p": "https://commons.wikimedia.org/wiki/File:Columba_livia_%28Rock_Dove%2C_wild%29%2C_Duncansby_Head%2C_Caithness%2C_Scotland_1.jpg"},
+{"f": "foca", "n": "León marino", "s": "¡Au, au, au!, dando palmas", "a": "Jonathan Eisen", "l": "CC BY 4.0", "u": "https://creativecommons.org/licenses/by/4.0", "p": "https://commons.wikimedia.org/wiki/File:California_Sea_Lion%2C_Monterey%2C_California%2C_United_States_imported_from_iNaturalist_photo_203598492.jpg"},
+{"f": "grillo", "n": "Grillo", "s": "¡Cri, cri!", "a": "Roberto Zanon", "l": "CC BY-SA 3.0", "u": "https://creativecommons.org/licenses/by-sa/3.0/", "p": "https://commons.wikimedia.org/wiki/File:Gryllus_campestris_3.jpg"},
+{"f": "loro", "n": "Loro", "s": "¡Ruaaa!", "a": "Charles J. Sharp", "l": "CC BY-SA 4.0", "u": "https://creativecommons.org/licenses/by-sa/4.0", "p": "https://commons.wikimedia.org/wiki/File:Scarlet_macaw_%28Ara_macao_cyanopterus%29_Copan.jpg"},
+{"f": "raton", "n": "Ratón", "s": "¡Iiic, iiic!", "a": "Autor desconocido / Ilmari Karonen (edición)", "l": "Public domain", "u": "https://creativecommons.org/publicdomain/mark/1.0/", "p": "https://commons.wikimedia.org/wiki/File:Mouse_white_background.jpg"},
+{"f": "oso", "n": "Oso", "s": "¡Grrooo!", "a": "Yathin S Krishnappa", "l": "CC BY-SA 3.0", "u": "https://creativecommons.org/licenses/by-sa/3.0", "p": "https://commons.wikimedia.org/wiki/File:2010-kodiak-bear-1.jpg"}]/*FIN*/;
+const TURN = 45, ROUNDS = 2;
+const $app = document.getElementById("app");
+let teams = 2, scores = [], turn = 0, deck = [], cur = null, got = 0, endsAt = 0, timer = null, hint = false, last = -1;
+let lock = null;
+
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in props || {}) k in e ? e[k] = props[k] : e.setAttribute(k, props[k]);
+  e.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false)); return e;
+}
+const btn = (t, c, f) => h("button", { type: "button", className: c, onclick: f }, t);
+const show = (...k) => { $app.replaceChildren(...k.flat().filter(Boolean)); scrollTo(0, 0); };
+const teamName = i => teams === 1 ? "Tu grupo" : "Equipo\u00a0" + (i + 1);
+const hits = n => n + (n === 1 ? " acierto" : " aciertos");
+
+function next() { // recorre todas las fotos antes de repetir
+  if (!deck.length) {
+    deck = ANIMALS.map((_, i) => i);
+    for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+    if (deck[deck.length - 1] === last) deck.unshift(deck.pop());
+  }
+  last = deck.pop(); cur = ANIMALS[last]; hint = false;
+  deck.slice(-2).forEach(i => { new Image().src = src(ANIMALS[i]); });
+}
+const src = a => "fotos/" + a.f + ".jpg";
+
+function home() {
+  clearInterval(timer);
+  show(
+    h("h1", {}, "¿Cómo hace?"),
+    h("p", {}, "Coge el móvil sin que nadie vea la pantalla. Saldrá la foto de un animal: imita su sonido, sin hablar, hasta que tu equipo lo adivine."),
+    h("div", { className: "panel" },
+      h("h2", {}, "¿Cuántos equipos sois?"),
+      h("div", { className: "nums" }, [1, 2, 3, 4, 5, 6].map(n => h("button", { type: "button", "aria-pressed": String(n === teams), "aria-label": n === 1 ? "1 equipo" : n + " equipos", onclick: () => { teams = n; home(); } }, n))),
+      h("p", {}, `${TURN} segundos por turno y ${ROUNDS} turnos por equipo.`),
+      btn("Empezar", "ok big", () => { scores = Array(teams).fill(0); turn = 0; ready(); })),
+    h("a", { href: "./", className: "back" }, "← Todos los juegos"),
+    h("details", {}, h("summary", {}, "Autores de las fotos"), ANIMALS.map(a => h("p", {}, a.n + ": ", h("a", { href: a.p, target: "_blank", rel: "noopener noreferrer" }, a.a || "Wikimedia Commons"), " · ", a.u ? h("a", { href: a.u, target: "_blank", rel: "noopener noreferrer" }, a.l) : a.l)), h("p", {}, "Fotos reducidas y recortadas en pantalla."))
+  );
+}
+const board = sorted => {
+  const l = scores.map((s, i) => [s, i]); if (sorted) l.sort((a, b) => b[0] - a[0]);
+  return h("div", { className: "panel" }, h("h2", {}, sorted ? "Marcador final" : "Marcador"), h("ol", {}, l.map(([s, i]) => h("li", {}, teamName(i), h("b", {}, s)))));
+};
+function ready(done) {
+  const i = turn % teams;
+  show(
+    done !== undefined && h("div", { className: "panel" }, h("h2", {}, "¡Tiempo!"), h("p", {}, `${teamName((turn - 1) % teams)}: ${hits(done)}.`)),
+    h("div", { className: "mid" }, h("h1", {}, teamName(i)), h("p", {}, `Turno ${Math.floor(turn / teams) + 1} de ${ROUNDS}. El móvil, para quien vaya a imitar.`), btn("¡Ya!", "ok big", start)),
+    turn > 0 && board(false),
+    btn("Salir", "alt", home)
+  );
+}
+function start() {
+  got = 0; next(); endsAt = Date.now() + TURN * 1000; play();
+  timer = setInterval(clock, 150);
+  try { navigator.wakeLock.request("screen").then(l => { lock = l; }, () => {}); } catch {}
+}
+function play() {
+  const pic = h("img", { src: src(cur), alt: cur.n });
+  show(
+    h("div", { className: "top" }, h("span", {}, teamName(turn % teams), h("br"), hits(got)), h("span", { id: "time", role: "timer" })),
+    h("div", { className: "photo" }, pic, h("p", {}, cur.n, hint && h("small", {}, cur.s))),
+    btn("Dame una pista del sonido", "alt", e => { hint = true; e.target.disabled = true; $app.querySelector(".photo p").append(h("small", {}, cur.s)); }),
+    h("div", { className: "row" }, btn("Pasar", "big", () => step(0)), btn("¡Adivinado!", "big ok", () => step(1)))
+  );
+  $app.querySelectorAll(".row button").forEach(b => { b.disabled = true; setTimeout(() => { b.disabled = false; }, 350); }); // evita dobles toques
+  clock();
+}
+function step(p) { if (Date.now() >= endsAt) return; got += p; next(); play(); }
+function clock() {
+  const s = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)), t = document.getElementById("time");
+  if (t) { if (t.textContent !== String(s)) t.textContent = s; t.classList.toggle("low", s <= 10); }
+  if (Date.now() < endsAt) return;
+  clearInterval(timer); if (lock) { lock.release().catch(() => {}); lock = null; }
+  if (navigator.vibrate) navigator.vibrate(400);
+  scores[turn % teams] += got; turn++;
+  turn >= teams * ROUNDS ? over() : ready(got);
+}
+function over() {
+  const best = Math.max(...scores), w = scores.map((s, i) => s === best ? i : -1).filter(i => i >= 0);
+  show(
+    h("div", { className: "mid" }, h("h1", {}, teams === 1 ? hits(best) : w.length > 1 ? "¡Empate!" : `¡Gana ${teamName(w[0])}!`)),
+    teams > 1 && board(true),
+    btn("Otra partida", "ok big", () => { scores = Array(teams).fill(0); turn = 0; ready(); }),
+    btn("Cambiar equipos", "alt", home),
+    h("a", { href: "./", className: "back" }, "← Todos los juegos")
+  );
+}
+home();
+</script>
+</body>
+</html>

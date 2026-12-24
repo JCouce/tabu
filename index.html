@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://mqtt.eclipseprojects.io wss://public.cloud.shiftr.io; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffcf33">
+<title>Tabú</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤐</text></svg>">
+<style>
+:root{--bg:#ffcf33;--ink:#1c1b29;--card:#fffdf6;--red:#d42a35;--green:#0a7a4b;--soft:#5b5866;--line:#1c1b2922}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html{background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body{min-height:100vh;min-height:100dvh;max-width:480px;margin:auto;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+main{flex:1;display:flex;flex-direction:column;gap:14px}
+h1{font-size:4rem;line-height:1;font-weight:900;letter-spacing:-.04em}
+h2{font-size:1.6rem;line-height:1.15;font-weight:850}
+.panel{background:var(--card);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+label{font-weight:700;display:block}
+input{width:100%;font:inherit;font-size:1.2rem;padding:13px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:inherit;margin-top:5px}
+#code,.code{text-transform:uppercase;letter-spacing:.16em;font-weight:800}
+.code{font-size:2rem;text-align:center;user-select:all;-webkit-user-select:all}
+button{font:inherit;font-weight:800;border:0;border-radius:14px;padding:15px 16px;background:var(--ink);color:#fff;cursor:pointer;touch-action:manipulation;min-height:52px}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #2463eb;outline-offset:2px}
+.alt{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.ok{background:var(--green)}.bad{background:var(--red)}
+.big{font-size:1.45rem;min-height:84px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.small{color:var(--soft);font-size:.92rem}
+.warn{font-weight:800;background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px}
+.err{color:var(--red);font-weight:700}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.team{background:var(--card);color:var(--ink);text-align:left;display:flex;flex-direction:column;gap:2px;min-height:104px;padding:12px;border:3px solid transparent;font-weight:600;border-radius:16px}
+.team b{font-weight:850}.team.mine{border-color:var(--ink)}.team:disabled{opacity:1}
+.team span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.free{color:var(--soft)}
+.off::after{content:" · ausente";color:var(--red);font-size:.85em}
+.top{display:flex;justify-content:space-between;align-items:center;font-weight:750}
+#time{font-size:3.4rem;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+#time.low{color:var(--red)}
+.tcard{background:var(--card);border-radius:22px;overflow:hidden;text-align:center;flex:1;display:flex;flex-direction:column;min-height:300px}
+.tcard .word{background:var(--ink);color:#fff;font-size:2.1rem;line-height:1.1;font-weight:900;padding:20px 12px;overflow-wrap:anywhere}
+.tcard ul{list-style:none;padding:12px;flex:1;display:flex;flex-direction:column;justify-content:space-evenly}
+.tcard li{font-size:1.4rem;font-weight:700;color:var(--red)}
+.guess{flex:1;display:grid;place-content:center;text-align:center;gap:10px}
+.guess strong{font-size:3.6rem;font-weight:900;letter-spacing:-.03em;line-height:1}
+ol.score{list-style:none;padding:0;display:flex;flex-direction:column}
+ol.score li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+ol.score li:first-child{border:0}ol.score li.now{font-weight:850}
+ol.score small{display:block;color:var(--soft);font-weight:500}
+ol.score b{font-size:1.5rem;font-variant-numeric:tabular-nums}
+#net{position:fixed;left:0;right:0;top:0;background:var(--red);color:#fff;text-align:center;font-weight:700;padding:6px;z-index:9}
+.kick{min-height:40px;padding:6px 12px}
+</style>
+</head>
+<body>
+<div id="net" role="status" hidden>Reconectando…</div>
+<main id="app"></main>
+<script>
+"use strict";
+/* ---------- Tarjetas: palabra | 5 prohibidas ---------- */
+const CARDS = `Uvas|fruta,racimo,Nochevieja,verde,doce
+Churros|chocolate,desayuno,masa,freír,azúcar
+Paella|arroz,Valencia,marisco,sartén,amarillo
+Tortilla|huevo,patata,cebolla,sartén,española
+Pizza|queso,Italia,tomate,masa,horno
+Helado|frío,verano,cucurucho,sabor,derretir
+Chocolate|cacao,dulce,tableta,marrón,leche
+Bocadillo|pan,jamón,recreo,merienda,comer
+Sandía|fruta,roja,verde,pepitas,verano
+Plátano|amarillo,mono,Canarias,fruta,pelar
+Limón|ácido,amarillo,zumo,fruta,exprimir
+Zanahoria|conejo,naranja,verdura,vista,muñeco de nieve
+Queso|ratón,leche,agujeros,vaca,oveja
+Palomitas|cine,maíz,microondas,sal,explotar
+Hamburguesa|carne,pan,patatas,kétchup,lechuga
+Croqueta|bechamel,jamón,freír,abuela,rebozar
+Espaguetis|pasta,Italia,tomate,largos,tenedor
+Sopa|cuchara,caliente,caldo,fideos,plato
+Tarta|cumpleaños,velas,dulce,pastel,trozo
+Miel|abeja,dulce,panal,oso,amarilla
+Galleta|merienda,leche,chocolate,dulce,monstruo
+Turrón|Navidad,almendra,dulce,duro,blando
+Gazpacho|tomate,frío,verano,sopa,Andalucía
+Huevo|gallina,yema,clara,cáscara,frito
+Perro|ladrar,gato,mascota,hueso,cachorro
+Gato|maullar,bigotes,ratón,perro,siete vidas
+Elefante|trompa,grande,orejas,gris,colmillos
+Jirafa|cuello,alta,manchas,África,animal
+Pingüino|frío,hielo,blanco,negro,pájaro
+Tiburón|mar,dientes,aleta,pez,peligro
+Pulpo|ocho,tentáculos,mar,tinta,brazos
+Tortuga|caparazón,lenta,verde,liebre,concha
+Mariposa|alas,oruga,volar,insecto,colores
+Canguro|saltar,Australia,bolsa,cola,boxeo
+Loro|hablar,pájaro,repetir,pirata,colores
+Vaca|leche,muuu,granja,manchas,toro
+Araña|tela,patas,ocho,insecto,miedo
+Caracol|lento,concha,baba,lluvia,cuernos
+Dinosaurio|extinguido,Jurásico,fósil,reptil,meteorito
+Delfín|mar,listo,saltar,mamífero,nadar
+León|rey,selva,melena,rugir,felino
+Oveja|lana,rebaño,pastor,dormir,contar
+Búho|noche,ojos,pájaro,sabio,ulular
+Murciélago|noche,volar,cueva,vampiro,Batman
+Rana|verde,saltar,charca,croar,príncipe
+Erizo|púas,pinchar,animal,Sonic,bola
+Caballo|montar,galopar,jinete,herradura,yegua
+Mosquito|picar,verano,sangre,insecto,zumbido
+Ballena|mar,grande,azul,mamífero,chorro
+Fútbol|balón,gol,portero,equipo,pies
+Baloncesto|canasta,botar,altos,balón,triple
+Tenis|raqueta,pelota,red,Nadal,pista
+Natación|piscina,agua,nadar,bañador,gorro
+Ciclismo|bicicleta,pedalear,ruedas,casco,carrera
+Ajedrez|rey,reina,tablero,peón,jaque
+Esquí|nieve,montaña,bastones,deslizarse,pista
+Portero|guantes,parar,fútbol,gol,puerta
+Árbitro|silbato,tarjeta,partido,falta,reglas
+Medalla|oro,plata,bronce,ganar,cuello
+Olimpiadas|deporte,anillos,cuatro años,medalla,antorcha
+Escondite|contar,buscar,encontrar,juego,ocultarse
+Parchís|dado,fichas,casilla,comer,colores
+Cometa|volar,viento,hilo,cielo,playa
+Patinete|ruedas,manillar,acera,eléctrico,pie
+Columpio|parque,balancear,cadenas,empujar,sentarse
+Tobogán|bajar,parque,deslizarse,escalera,resbalar
+Puzle|piezas,encajar,imagen,montar,rompecabezas
+Globo|inflar,aire,explotar,fiesta,volar
+Peluche|oso,suave,muñeco,abrazar,juguete
+Videojuego|consola,mando,pantalla,jugar,nivel
+Yoyó|cuerda,subir,bajar,dedo,juguete
+Bicicleta|ruedas,pedales,manillar,montar,casco
+Avión|volar,alas,aeropuerto,piloto,cielo
+Tren|vías,estación,vagón,maquinista,raíles
+Barco|mar,navegar,capitán,vela,flotar
+Submarino|agua,mar,periscopio,profundo,amarillo
+Helicóptero|hélice,volar,piloto,aterrizar,aire
+Ambulancia|hospital,sirena,enfermo,urgencia,médico
+Semáforo|rojo,verde,ámbar,coche,cruzar
+Autobús|parada,conductor,pasajeros,escolar,transporte
+Cohete|espacio,Luna,astronauta,despegar,nave
+Maleta|viaje,ropa,ruedas,hacer,equipaje
+Mapa|lugar,tesoro,camino,país,perderse
+Playa|arena,mar,verano,toalla,sombrilla
+Montaña|subir,alta,pico,escalar,nieve
+Desierto|arena,camello,calor,agua,oasis
+Volcán|lava,erupción,montaña,fuego,Teide
+Isla|agua,mar,rodeada,palmera,náufrago
+Bosque|árboles,animales,setas,Caperucita,leña
+Cascada|agua,caer,río,catarata,alto
+Arcoíris|colores,lluvia,sol,cielo,siete
+Tormenta|rayo,trueno,lluvia,nube,relámpago
+Nieve|blanca,frío,invierno,muñeco,copo
+Luna|noche,llena,cielo,Tierra,satélite
+Sol|calor,día,amarillo,estrella,cielo
+Paraguas|lluvia,mojar,abrir,agua,Mary Poppins
+Otoño|hojas,estación,verano,invierno,castañas
+Primavera|flores,estación,verano,alergia,abril
+Terremoto|temblar,suelo,Tierra,mover,edificios
+Escuela|profesor,alumnos,clase,aprender,recreo
+Mochila|espalda,libros,colegio,llevar,cremallera
+Lápiz|escribir,goma,punta,mina,dibujar
+Tijeras|cortar,papel,piedra,pelo,filo
+Biblioteca|libros,silencio,leer,prestar,estudiar
+Examen|estudiar,nota,preguntas,aprobar,suspender
+Vacaciones|verano,viajar,descansar,playa,colegio
+Recreo|patio,colegio,jugar,clase,bocadillo
+Diccionario|palabras,libro,significado,buscar,letras
+Bombero|fuego,manguera,camión,rojo,apagar
+Médico|hospital,enfermo,bata,curar,receta
+Payaso|circo,nariz,risa,roja,maquillaje
+Pirata|parche,barco,tesoro,loro,pata de palo
+Mago|varita,conejo,chistera,truco,magia
+Astronauta|espacio,Luna,cohete,traje,flotar
+Dentista|dientes,boca,caries,muelas,sillón
+Peluquero|pelo,cortar,tijeras,peine,secador
+Cocinero|comida,restaurante,gorro,chef,plato
+Detective|pistas,lupa,misterio,investigar,Sherlock
+Cartero|cartas,buzón,sobre,repartir,paquete
+Granjero|animales,campo,tractor,vacas,huerto
+Bruja|escoba,caldero,sombrero,hechizo,verruga
+Fantasma|sábana,susto,muerto,casa,blanco
+Princesa|castillo,corona,rey,cuento,vestido
+Dragón|fuego,volar,castillo,escamas,caballero
+Sirena|cola,mar,pez,Ariel,cantar
+Robot|máquina,metal,humano,futuro,programar
+Vampiro|colmillos,sangre,Drácula,ajo,noche
+Superhéroe|capa,poderes,salvar,Batman,villano
+Unicornio|cuerno,caballo,arcoíris,magia,blanco
+Momia|Egipto,vendas,pirámide,faraón,sarcófago
+Castillo|rey,torre,princesa,foso,caballero
+Pinocho|nariz,madera,mentira,Geppetto,muñeco
+Caperucita|lobo,abuela,roja,cesta,bosque
+Cenicienta|zapato,cristal,calabaza,medianoche,hada
+Navidad|Papá Noel,regalos,diciembre,árbol,villancico
+Reyes Magos|Melchor,regalos,camellos,enero,carbón
+Carnaval|disfraz,máscara,febrero,desfile,Cádiz
+Halloween|calabaza,miedo,caramelos,disfraz,octubre
+Cumpleaños|tarta,velas,regalo,años,fiesta
+Disfraz|vestirse,carnaval,fiesta,máscara,traje
+Guitarra|cuerdas,tocar,música,instrumento,española
+Piano|teclas,tocar,música,blancas,negras
+Tambor|baquetas,golpear,instrumento,ruido,batería
+Flauta|soplar,agujeros,instrumento,música,Hamelín
+Cine|película,pantalla,palomitas,entrada,butaca
+Fotografía|cámara,imagen,recuerdo,móvil,sonreír
+Televisión|pantalla,mando,ver,canal,series
+Teléfono|llamar,hablar,móvil,número,sonar
+Ordenador|teclado,ratón,pantalla,internet,portátil
+Reloj|hora,tiempo,muñeca,agujas,despertador
+Espejo|reflejo,mirarse,cristal,Blancanieves,baño
+Cepillo|dientes,pelo,púas,peinar,pasta
+Ducha|agua,jabón,baño,lavarse,mojarse
+Cama|dormir,sábana,almohada,habitación,colchón
+Nevera|frío,comida,cocina,imanes,congelador
+Lavadora|ropa,limpiar,agua,centrifugar,detergente
+Llave|puerta,abrir,cerradura,cerrar,llavero
+Escalera|subir,bajar,peldaños,ascensor,piso
+Ascensor|subir,botón,piso,escaleras,edificio
+Vela|cera,luz,llama,apagar,cumpleaños
+Gafas|ver,ojos,cristal,sol,leer
+Zapato|pie,cordones,suela,tacón,calzar
+Calcetín|pie,zapato,par,agujero,ropa
+Bufanda|cuello,frío,lana,invierno,abrigar
+Sombrero|cabeza,gorra,sol,ala,copa
+Bolsillo|pantalón,guardar,mano,dinero,ropa
+Imán|atraer,metal,nevera,polo,pegar
+Basura|cubo,tirar,bolsa,reciclar,oler
+Tatuaje|piel,tinta,aguja,dibujo,brazo
+Cosquillas|reír,pies,tocar,axilas,dedos
+Bostezo|sueño,boca,cansado,abrir,aburrido
+Estornudo|nariz,achís,resfriado,pañuelo,salud
+Sueño|dormir,cama,noche,pesadilla,soñar
+Susto|miedo,gritar,sorpresa,hipo,saltar
+Abrazo|brazos,cariño,apretar,amigo,rodear
+Secreto|contar,callar,guardar,oído,nadie
+Sombra|sol,luz,oscura,silueta,Peter Pan
+Eco|repetir,voz,sonido,montaña,cueva
+Siesta|dormir,tarde,comer,sofá,España
+Torre Eiffel|París,Francia,hierro,alta,monumento
+Pirámide|Egipto,triángulo,faraón,desierto,momia
+Zoo|animales,jaula,visitar,león,parque
+Circo|payaso,carpa,trapecio,malabares,función
+Supermercado|comprar,carro,comida,caja,tienda
+Museo|cuadros,arte,visitar,exposición,Prado
+Farmacia|medicinas,cruz,verde,receta,comprar
+Hormiga|pequeña,insecto,cigarra,hormiguero,fila`.split("\n").map(l => { const [w, f] = l.split("|"); return { w, f: f.split(",") }; });
+
+const TEAMS = ["🦊 Zorros", "🐙 Pulpos", "🐸 Ranas", "🦉 Búhos", "🐼 Pandas", "🐝 Abejas"];
+const TURN_MS = 60000, ROUNDS = 3, DEAD = 7000, MAX_PEOPLE = 16;
+const BROKERS = ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt", "wss://mqtt.eclipseprojects.io/mqtt", "wss://public.cloud.shiftr.io/"];
+const ABC = "BCDFGHJKLMNPQRSTVWXZ2345679"; // sin vocales: no salen palabras
+const $app = document.getElementById("app"), $net = document.getElementById("net");
+const enc = new TextEncoder(), dec = new TextDecoder();
+const rnd = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => ABC[b % ABC.length]).join("");
+
+/* ---------- MQTT 3.1.1 mínimo sobre WebSocket (QoS 0, nada retenido) ---------- */
+const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+function packet(head, body) {
+  const len = []; let n = body.length;
+  do { let d = n % 128; n = n >> 7; len.push(n ? d | 128 : d); } while (n);
+  const out = new Uint8Array(1 + len.length + body.length);
+  out[0] = head; out.set(len, 1); out.set(body, 1 + len.length);
+  return out;
+}
+class Link {
+  constructor(url, topic, onMsg, onUp) { Object.assign(this, { url, topic, onMsg, onUp, up: false, wait: 800, dead: false }); this.open(); }
+  open() {
+    if (this.dead) return;
+    clearTimeout(this.timer);
+    let ws, buf = new Uint8Array(0);
+    const demo = this.url.includes("shiftr.io"); // acceso público "public/public" de ese servidor
+    const retry = () => {
+      if (this.ws !== ws) return;
+      this.up = false; clearInterval(this.ping); this.ws = null; this.onUp();
+      if (!this.dead) this.timer = setTimeout(() => this.open(), this.wait = Math.min(this.wait * 1.7, 10000));
+    };
+    try { ws = new WebSocket(this.url, "mqtt"); } catch { this.timer = setTimeout(() => this.open(), 10000); return; }
+    this.ws = ws; ws.binaryType = "arraybuffer";
+    const guard = setTimeout(() => { if (!this.up && this.ws === ws) { ws.close(); retry(); } }, 9000);
+    ws.onopen = () => ws.send(packet(0x10, [...str("MQTT"), 4, demo ? 0xC2 : 2, 0, 30, ...str("tb" + rnd(16)), ...(demo ? [...str("public"), ...str("public")] : [])]));
+    ws.onclose = () => { clearTimeout(guard); retry(); };
+    ws.onmessage = e => {
+      if (this.ws !== ws) return;
+      this.heard = Date.now();
+      const a = new Uint8Array(e.data), j = new Uint8Array(buf.length + a.length);
+      j.set(buf); j.set(a, buf.length); buf = j;
+      for (;;) {
+        let len = 0, m = 1, i = 1, b;
+        if (buf.length < 2) return;
+        do { if (i >= buf.length) return; b = buf[i++]; len += (b & 127) * m; m *= 128; } while (b & 128);
+        if (buf.length < i + len) return;
+        const type = buf[0] >> 4, body = buf.slice(i, i + len); buf = buf.slice(i + len);
+        if (type === 2) {
+          if (body[1] !== 0) { ws.close(); return; }
+          ws.send(packet(0x82, [0, 1, ...str(this.topic), 0]));
+        } else if (type === 9) {
+          this.up = true; this.wait = 800; this.onUp();
+          clearInterval(this.ping);
+          this.ping = setInterval(() => {
+            if (Date.now() - this.heard > 40000) { ws.close(); retry(); } else ws.send(packet(0xC0, []));
+          }, 15000);
+        } else if (type === 3) {
+          const tl = body[0] << 8 | body[1];
+          this.onMsg(body.slice(2 + tl));
+        }
+      }
+    };
+  }
+  send(bytes) {
+    if (!this.up || this.ws.readyState !== 1) return;
+    const t = str(this.topic), b = new Uint8Array(t.length + bytes.length);
+    b.set(t); b.set(bytes, t.length); this.ws.send(packet(0x30, b));
+  }
+  close() { this.dead = true; this.up = false; clearTimeout(this.timer); clearInterval(this.ping); this.ws && this.ws.close(); }
+}
+
+/* ---------- Sala: mensajes cifrados con una clave que sale del código ---------- */
+let me = null;        // {id, name, code, ts}
+let S = null;         // estado compartido
+let links = [], key = null, seen = {}, away = {}, mids = new Set(), pending = new Map();
+let synced = false, syncAt = 0, byePkt = null, lastTick = Date.now(), loop = null, joinedAt = 0, replaced = false, gen = 0;
+const inst = rnd(10);
+const save = () => { try { me ? localStorage.setItem("tabu", JSON.stringify({ me: { ...me, ts: Date.now() }, S })) : localStorage.removeItem("tabu"); } catch {} };
+
+async function derive(code) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(code), "PBKDF2", false, ["deriveBits"]);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode("tabu-sala-v1"), iterations: 150000 }, base, 384));
+  return {
+    topic: "tb1/" + Array.from(bits.slice(32), b => b.toString(16).padStart(2, "0")).join(""),
+    key: await crypto.subtle.importKey("raw", bits.slice(0, 32), "AES-GCM", false, ["encrypt", "decrypt"])
+  };
+}
+async function seal(o) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(JSON.stringify({ ...o, m: rnd(10), id: me.id, inst, away: document.hidden }))));
+  const out = new Uint8Array(12 + c.length); out.set(iv); out.set(c, 12); return out;
+}
+async function send(o) { if (!me || !key) return; const b = await seal(o); links.forEach(l => l.send(b)); }
+async function receive(b) {
+  let m; const g = gen;
+  try { m = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, key, b.slice(12)))); } catch { return; }
+  if (g !== gen || !me || m.inst === inst || mids.has(m.m)) return;
+  mids.add(m.m); if (mids.size > 600) mids = new Set([...mids].slice(300));
+  if (m.id === me.id) { // mismo jugador en otra pestaña: manda la más nueva
+    if (m.t === "hello" && m.born > joinedAt) { replaced = true; stop(); render(true); }
+    return;
+  }
+  if (m.t === "bye") { away[m.id] = true; seen[m.id] = m.hidden ? Date.now() : 0; elect(); render(); return; }
+  seen[m.id] = Date.now(); away[m.id] = m.away;
+  if (m.t === "state") adopt(m.s, m.now);
+  else if (m.t === "act") { if (isAuth()) commit(m.a, m.id); }
+  else if (S && isAuth() && (m.t === "hello" || m.rev < S.rev)) share();
+  render();
+}
+function adopt(s, now) {
+  if (S && !(s.rev > S.rev || (s.rev === S.rev && s.auth < S.auth))) { if (s.rev === S.rev) synced = true; return; }
+  if (s.endsAt) s.endsAt += Date.now() - now; // cada móvil usa su propio reloj
+  S = s; synced = true;
+  for (const id of S.done) pending.delete(id);
+  save(); ensureJoined();
+}
+const share = () => send({ t: "state", s: S, now: Date.now() });
+const live = id => id === me.id || Date.now() - (seen[id] || 0) < DEAD;
+const isAway = id => id === me.id ? document.hidden : !!away[id];
+const isAuth = () => !!S && synced && S.auth === me.id;
+
+/* Un móvil hace de árbitro; si se va, otro toma el relevo solo. */
+function elect() {
+  if (!S || !synced || !links.some(l => l.up)) return;
+  const ids = S.players.map(p => p.id).filter(live), front = ids.filter(i => !isAway(i));
+  if (front.includes(S.auth) || (!front.length && ids.includes(S.auth))) return;
+  if ((front[0] || ids[0]) === me.id) { S.auth = me.id; S.rev++; save(); share(); }
+}
+function commit(a, from) {
+  if (S.done.includes(a.id)) { share(); return; }
+  apply(a, from);
+  S.done.push(a.id); S.done = S.done.slice(-40); S.rev++;
+  save(); share();
+}
+function act(type, extra) {
+  if (!S) return;
+  const a = { id: rnd(8), type, ...extra };
+  if (isAuth()) commit(a, me.id);
+  else { pending.set(a.id, { a, n: 0, at: Date.now() }); send({ t: "act", a }); }
+  render();
+}
+
+/* ---------- Reglas ---------- */
+const P = id => S.players.find(p => p.id === id);
+const turn = (k = S.k) => { const n = S.pairs.length, r = Math.floor(k / n), p = S.pairs[k % n]; return { r, p, i: k % n, d: p.m[r % 2], g: p.m[1 - r % 2] }; };
+const members = t => S.players.filter(p => p.t === t);
+const fullTeams = () => TEAMS.map((_, i) => i).filter(i => members(i).length === 2);
+const startable = () => fullTeams().length >= 2 && !TEAMS.some((_, i) => members(i).length === 1);
+const starter = () => (P(S.host) && live(S.host)) ? S.host : (S.players.find(p => live(p.id)) || {}).id;
+function deck(seed, size) { // barajado idéntico en todos los móviles
+  const o = [...Array(size).keys()]; let x = seed >>> 0;
+  for (let i = size - 1; i > 0; i--) { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; const j = Math.floor(x / 4294967296 * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+  return o;
+}
+const card = () => CARDS[deck(S.seed + Math.floor(S.ci / CARDS.length), CARDS.length)[S.ci % CARDS.length]];
+function endTurn() { S.last = { ...S.cur, i: turn().i }; S.k++; S.ci++; S.endsAt = 0; S.phase = S.k >= S.pairs.length * ROUNDS ? "over" : "ready"; }
+function apply(a, from) {
+  const p = P(from);
+  if (a.type === "join") {
+    if (p || S.players.length >= MAX_PEOPLE) return;
+    const base = clean(a.name) || "Jugador"; let n = base, i = 2;
+    while (S.players.some(q => q.n.toLowerCase() === n.toLowerCase())) n = base + i++;
+    S.players.push({ id: from, n, t: null }); return;
+  }
+  if (!p) return;
+  if (S.phase === "lobby") {
+    if (a.type === "team" && (a.team === null || (TEAMS[a.team] && p.t !== a.team && members(a.team).length < 2))) p.t = a.team;
+    if (a.type === "leave") S.players = S.players.filter(q => q.id !== from);
+    if (a.type === "kick" && !live(a.who)) S.players = S.players.filter(q => q.id !== a.who);
+    if (a.type === "start" && startable()) {
+      S.pairs = fullTeams().map(t => ({ t, m: members(t).map(q => q.id), sc: 0 }));
+      S.phase = "ready"; S.k = 0; S.last = null;
+    }
+    return;
+  }
+  if (S.phase === "over") { if (a.type === "again") { S.phase = "lobby"; S.pairs = []; } return; }
+  if (a.k !== S.k) return;
+  const T = turn();
+  if (S.phase === "ready") {
+    if (a.type === "go" && from === T.d) { S.phase = "play"; S.endsAt = Date.now() + TURN_MS; S.cur = { ok: 0, pass: 0, tabu: 0 }; }
+    if (a.type === "skip" && !live(T.d) && S.pairs.some(q => q.m.includes(from))) { S.cur = { ok: 0, pass: 0, tabu: 0 }; endTurn(); }
+    return;
+  }
+  // Solo vale para la tarjeta que se veía al pulsar: dos rivales a la vez restan una sola vez
+  if (a.ci !== S.ci || Date.now() >= S.endsAt) return;
+  const rival = S.pairs.some(q => q !== T.p && q.m.includes(from));
+  if (a.type === "ok" && from === T.d) { T.p.sc++; S.cur.ok++; S.ci++; }
+  if (a.type === "pass" && from === T.d) { S.cur.pass++; S.ci++; }
+  if (a.type === "tabu" && rival) { T.p.sc--; S.cur.tabu++; S.ci++; }
+}
+
+/* ---------- Conexión y reloj ---------- */
+function resync() { synced = false; syncAt = 0; if (S) S.players.forEach(p => { seen[p.id] = Date.now(); }); send({ t: "hello", born: joinedAt }); }
+function onUp() {
+  const up = links.some(l => l.up);
+  if (up && !syncAt) syncAt = Date.now();
+  if (up) send({ t: "hello", born: joinedAt });
+  render();
+}
+function ensureJoined() {
+  if (!S || !synced || P(me.id) || S.players.length >= MAX_PEOPLE) return;
+  if ([...pending.values()].some(p => p.a.type === "join")) return;
+  act("join", { name: me.name });
+}
+let beat = 0;
+function tick() {
+  const now = Date.now();
+  if (now - lastTick > 5000) resync(); // el móvil estaba dormido
+  lastTick = now;
+  const up = links.some(l => l.up);
+  if (!up) syncAt = 0; else if (!syncAt) syncAt = now;
+  if (S && !synced && syncAt && now - syncAt > 3000) { synced = true; ensureJoined(); }
+  elect();
+  if (isAuth() && S.phase === "play" && now >= S.endsAt) { endTurn(); S.rev++; save(); share(); }
+  for (const [id, p] of pending) if (now - p.at > 1200) {
+    if (++p.n > 12) pending.delete(id); else { p.at = now; isAuth() ? (pending.delete(id), commit(p.a, me.id)) : send({ t: "act", a: p.a }); }
+  }
+  if (now - beat > 2500) { beat = now; if (S) { isAuth() ? share() : send({ t: "hi", rev: S.rev }); } else send({ t: "hello", born: joinedAt }); }
+  render(); clock();
+}
+async function enter(m, state) {
+  const g = ++gen;
+  me = m; S = state; replaced = false; joinedAt = Date.now(); seen = {}; away = {}; pending.clear(); synced = false; syncAt = 0; lastTick = Date.now();
+  if (S) S.players.forEach(p => { seen[p.id] = Date.now(); });
+  history.replaceState(null, "", "#" + me.code); save(); render(true);
+  const d = await derive(me.code); if (g !== gen) return;
+  key = d.key;
+  links = BROKERS.map(u => new Link(u, d.topic, receive, onUp));
+  makeBye(); loop = setInterval(tick, 200);
+}
+async function makeBye() { byePkt = await seal({ t: "bye" }); }
+function stop() { gen++; clearInterval(loop); links.forEach(l => l.close()); links = []; }
+function leave() {
+  if (S && S.phase === "lobby") act("leave");
+  else if (byePkt) links.forEach(l => l.send(byePkt));
+  const old = links; links = []; setTimeout(() => old.forEach(l => l.close()), 700);
+  gen++; clearInterval(loop); me = null; S = null; key = null; save();
+  history.replaceState(null, "", location.pathname); render(true);
+}
+addEventListener("pagehide", () => { if (me && byePkt) links.forEach(l => l.send(byePkt)); });
+addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
+addEventListener("hashchange", () => { const c = fix(location.hash.slice(1)); if (c.length === 6 && (!me || c !== me.code)) location.reload(); });
+document.addEventListener("visibilitychange", () => {
+  if (!me || replaced) return;
+  if (document.hidden) send({ t: "bye", hidden: true });
+  else { links.forEach(l => { if (!l.up && !l.dead) { l.wait = 800; if (!l.ws) l.open(); } }); resync(); wake(); }
+});
+let lock = null;
+async function wake() { try { if (S && S.phase !== "lobby" && !document.hidden && (!lock || lock.released)) lock = await navigator.wakeLock.request("screen"); } catch {} }
+
+/* ---------- Pantallas ---------- */
+const clean = s => String(s || "").replace(/[^\p{L}\p{N}]/gu, "").slice(0, 12); // una sola palabra
+const fix = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in props || {}) k in e ? e[k] = props[k] : e.setAttribute(k, props[k]);
+  e.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false)); return e;
+}
+const busy = () => pending.size > 0;
+const btn = (txt, cls, fn, off) => h("button", { type: "button", className: cls, disabled: !!off, onclick: fn }, txt);
+const who = id => h("span", { className: live(id) && !(isAway(id) && id !== me.id) ? "" : "off" }, P(id) ? P(id).n + (id === me.id ? " (tú)" : "") : "—");
+const nameOf = id => P(id) ? P(id).n : "—";
+
+let sig = "", lockUntil = 0, shownCard = -1, wasPhase = "";
+function render(force) {
+  $net.hidden = !me || replaced || !key || links.some(l => l.up) || Date.now() - joinedAt < 4000;
+  const ls = S && me ? S.players.map(p => live(p.id) && !isAway(p.id)).join() : "";
+  const slow = me && !S && Date.now() - joinedAt > 8000;
+  const now = JSON.stringify([!!me, replaced, S && S.rev, ls, busy(), slow, Date.now() < lockUntil]);
+  if (!force && now === sig) return;
+  sig = now;
+  $app.replaceChildren(...[!me ? home() : replaced ? twin() : !S || !P(me.id) ? waiting(slow) : S.phase === "lobby" ? lobby() : S.phase === "play" ? play() : S.phase === "over" ? over() : ready()].flat().filter(Boolean));
+  if (S && S.phase !== wasPhase) { if (wasPhase === "play" && navigator.vibrate) navigator.vibrate(400); wasPhase = S.phase; scrollTo(0, 0); wake(); }
+  clock();
+}
+function clock() {
+  const t = document.getElementById("time"); if (!t || !S) return;
+  const s = Math.min(60, Math.max(0, Math.ceil((S.endsAt - Date.now()) / 1000)));
+  if (t.textContent !== String(s)) t.textContent = s;
+  t.classList.toggle("low", s <= 10);
+}
+function home() {
+  const invited = fix(location.hash.slice(1)), err = h("p", { className: "err", role: "alert" });
+  const name = h("input", { id: "name", maxLength: 12, autocomplete: "off", autocapitalize: "words", spellcheck: false, placeholder: "Por ejemplo: Rayo" });
+  const code = h("input", { id: "code", maxLength: 6, autocomplete: "off", autocapitalize: "characters", spellcheck: false, value: invited.length === 6 ? invited : "", placeholder: "6 letras" });
+  name.oninput = () => { const c = clean(name.value); if (c !== name.value) name.value = c; };
+  const mote = () => { const n = clean(name.value); if (!n) { err.textContent = "Escribe un mote para entrar."; name.focus(); } return n; };
+  const create = () => {
+    const n = mote(); if (!n) return; const id = rnd(12);
+    enter({ id, name: n, code: rnd(6) }, { rev: 1, auth: id, host: id, phase: "lobby", players: [{ id, n, t: null }], pairs: [], k: 0, seed: crypto.getRandomValues(new Uint32Array(1))[0], ci: 0, endsAt: 0, cur: null, last: null, done: [] });
+  };
+  const join = () => {
+    const n = mote(); if (!n) return; const c = fix(code.value);
+    if (c.length !== 6) { err.textContent = "El código tiene 6 letras o números."; code.focus(); return; }
+    enter({ id: rnd(12), name: n, code: c }, null);
+  };
+  return [
+    h("h1", {}, "Tabú"),
+    h("p", {}, "Describe la palabra sin decir las prohibidas. De 2 a 6 parejas, cada persona con su móvil."),
+    h("p", { className: "warn" }, "Usa un mote, no tu nombre real"),
+    h("div", { className: "panel" },
+      h("label", {}, "Tu mote", name),
+      h("label", {}, "Código de sala", code),
+      err,
+      btn("Entrar en la sala", "", join),
+      btn("Crear sala nueva", "alt", create)),
+    h("p", { className: "small", style: "color:var(--ink)" }, "Sin registro, chat, anuncios ni analíticas.")
+  ];
+}
+const twin = () => [h("div", { className: "guess" }, h("h2", {}, "Has abierto el juego en otra pestaña"), btn("Seguir aquí", "", () => location.reload()))];
+function waiting(slow) {
+  const full = S && S.players.length >= MAX_PEOPLE;
+  return [h("div", { className: "guess" }, h("h2", {}, full ? "La sala está llena" : "Entrando en la sala…"), h("p", { className: "code" }, me.code),
+    slow && h("p", {}, "No responde nadie. Revisa el código y pide a alguien de la sala que tenga el juego abierto."), btn("Volver al inicio", "alt", leave))];
+}
+function lobby() {
+  const mine = P(me.id).t, free = S.players.filter(p => p.t === null), url = location.origin + location.pathname + "#" + me.code;
+  const gone = S.players.filter(p => !live(p.id));
+  const shareB = btn("Invitar con enlace", "", async () => {
+    try { if (navigator.share) await navigator.share({ title: "Tabú", text: "Juega al Tabú. Sala " + me.code, url }); else { await navigator.clipboard.writeText(url); shareB.textContent = "Enlace copiado"; } }
+    catch (e) { if (e.name !== "AbortError") prompt("Copia el enlace:", url); }
+  });
+  const can = startable(), boss = starter();
+  return [
+    h("div", { className: "panel" }, h("p", { className: "small", style: "text-align:center" }, "Código de sala"), h("p", { className: "code", id: "room" }, me.code), shareB),
+    h("h2", {}, mine === null ? "Elige tu pareja" : "Estás en " + TEAMS[mine]),
+    h("div", { className: "teams" }, TEAMS.map((n, i) => {
+      const m = members(i);
+      return h("button", { type: "button", className: "team" + (mine === i ? " mine" : ""), disabled: busy() || (m.length > 1 && mine !== i), onclick: () => act("team", { team: mine === i ? null : i }) },
+        h("b", {}, n), m.map(p => who(p.id)), m.length < 2 && h("span", { className: "free" }, m.length ? "Falta 1" : "Libre"));
+    })),
+    free.length > 0 && h("p", {}, "Sin pareja: " + free.map(p => p.n).join(", ")),
+    gone.map(p => h("div", { className: "row" }, h("p", {}, p.n + " no está"), btn("Quitar", "alt kick", () => act("kick", { who: p.id }), busy()))),
+    boss === me.id ? btn("Empezar partida", "ok big", () => act("start"), !can || busy()) : null,
+    h("p", { className: "small", style: "color:var(--ink)" }, !can ? "Hacen falta al menos 2 parejas completas y ninguna a medias." : boss === me.id ? (free.length ? "Quien no tenga pareja mirará la partida." : "¡Todo listo!") : "Esperando a que " + nameOf(boss) + " empiece."),
+    btn("Salir", "alt", leave)
+  ];
+}
+function board(sorted) {
+  const now = S.phase === "over" ? -1 : turn().i, L = S.pairs.map((p, i) => ({ ...p, i }));
+  if (sorted) L.sort((a, b) => b.sc - a.sc);
+  return h("ol", { className: "score" }, L.map(p => h("li", { className: p.i === now ? "now" : "" }, h("span", {}, TEAMS[p.t], h("small", {}, who(p.m[0]), " y ", who(p.m[1]))), h("b", {}, String(p.sc)))));
+}
+const recap = () => S.last && h("p", {}, `${TEAMS[S.pairs[S.last.i].t]}: ${S.last.ok} ${S.last.ok === 1 ? "acierto" : "aciertos"}, ${S.last.pass} ${S.last.pass === 1 ? "pase" : "pases"} y ${S.last.tabu} ${S.last.tabu === 1 ? "tabú" : "tabúes"}.`);
+function ready() {
+  const T = turn(), k = S.k;
+  return [
+    h("p", { className: "top" }, h("span", {}, `Ronda ${T.r + 1} de ${ROUNDS}`), h("span", {}, TEAMS[T.p.t])),
+    S.last && h("div", { className: "panel" }, h("h2", {}, "¡Tiempo!"), recap()),
+    h("div", { className: "panel" },
+      h("h2", {}, T.d === me.id ? "Te toca describir" : T.g === me.id ? "Te toca adivinar" : `Describe ${nameOf(T.d)}`),
+      h("p", {}, T.d === me.id ? `${nameOf(T.g)} tiene que adivinar. Tienes 60 segundos.` : T.g === me.id ? `${nameOf(T.d)} te dará las pistas.` : `Adivina ${nameOf(T.g)}. Vigila que no diga las palabras prohibidas.`),
+      T.d === me.id && btn("Empezar turno", "ok big", () => act("go", { k }), busy()),
+      T.d !== me.id && !live(T.d) && S.pairs.some(p => p.m.includes(me.id)) && btn(`${nameOf(T.d)} no está: saltar turno`, "alt", () => act("skip", { k }), busy())),
+    h("div", { className: "panel" }, h("h2", {}, "Marcador"), board())
+  ];
+}
+function play() {
+  const T = turn(), ci = S.ci, k = S.k, d = T.d === me.id, g = T.g === me.id, rival = !d && !g && S.pairs.some(p => p.m.includes(me.id));
+  if (ci !== shownCard) { shownCard = ci; lockUntil = Date.now() + (rival ? 1500 : 500); } // evita pulsar sin querer sobre la tarjeta nueva
+  const off = busy() || Date.now() < lockUntil;
+  const go = t => () => act(t, { ci, k });
+  let mid, foot = null;
+  if (d || rival) {
+    const c = card();
+    mid = h("div", { className: "tcard" }, h("div", { className: "word" }, c.w), h("ul", { "aria-label": "Palabras prohibidas" }, c.f.map(x => h("li", {}, x))));
+    foot = d ? h("div", { className: "row" }, btn("Pasar", "big", go("pass"), off), btn("Acierto +1", "big ok", go("ok"), off)) : btn("¡Tabú! -1", "big bad", go("tabu"), off);
+  } else mid = h("div", { className: "guess" }, h("strong", {}, g ? "¡Adivina!" : "A mirar"), h("p", {}, g ? `Escucha a ${nameOf(T.d)}` : "Jugarás en la próxima partida."));
+  return [
+    h("div", { className: "top" }, h("span", {}, `Ronda ${T.r + 1} de ${ROUNDS}`, h("br"), `${TEAMS[T.p.t]}: `, h("b", { id: "pts" }, String(T.p.sc))), h("span", { id: "time", role: "timer" })),
+    mid, foot,
+    h("p", { className: "small", style: "color:var(--ink);text-align:center" }, S.pairs.map(p => TEAMS[p.t].split(" ")[0] + " " + p.sc).join("   "))
+  ];
+}
+function over() {
+  const best = Math.max(...S.pairs.map(p => p.sc)), win = S.pairs.filter(p => p.sc === best);
+  return [
+    h("h2", { style: "font-size:2.4rem" }, win.length > 1 ? "¡Empate!" : `¡Ganan ${TEAMS[win[0].t]}!`),
+    h("div", { className: "panel" }, h("h2", {}, "Marcador final"), board(true)),
+    S.last && h("div", { className: "panel" }, h("b", {}, "Último turno"), recap()),
+    btn("Otra partida", "ok big", () => act("again"), busy()),
+    btn("Salir", "alt", leave)
+  ];
+}
+
+/* ---------- Arranque: si recargas, vuelves a tu sitio ---------- */
+(() => {
+  let old = null; try { old = JSON.parse(localStorage.getItem("tabu")); } catch {}
+  const c = fix(location.hash.slice(1));
+  if (old && old.me && Date.now() - old.me.ts < 12 * 3600e3 && (!c || c === old.me.code)) enter(old.me, old.S);
+  else { try { localStorage.removeItem("tabu"); } catch {} render(true); }
+})();
+</script>
+</body>
+</html>
